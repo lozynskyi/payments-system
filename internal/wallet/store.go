@@ -23,9 +23,16 @@ const (
 	Credit = walletdb.EntryDirectionCredit
 )
 
+// ErrAccountNotFound returned when an account not found
 var ErrAccountNotFound = errors.New("wallet: account not found")
 
+// Store is a wallet data access layer (repository) its wrap sqlc query and owns database transaction
 type Store struct {
 	poll *pgxpool.Pool
 	q    *walletdb.Queries
+}
+
+// NewStore returns a Store that's run a query on pool
+func NewStore(poll *pgxpool.Pool) *Store {
+	return &Store{poll: poll, q: walletdb.New(poll)}
 }
