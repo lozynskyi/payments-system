@@ -44,3 +44,37 @@ func balance(t *testing.T, s *wallet.Store, id uuid.UUID) int64 {
 	}
 	return b.Balance
 }
+
+func TestPostTransaction(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+
+	bank := newAccount(t, s, "bank", wallet.Debit)
+	ann := newAccount(t, s, "ann", wallet.Credit)
+	tx, err := s.PostTransaction(t.Context(), wallet.NewTransaction{
+		Description: "Ann deposited 50",
+		Postings: []wallet.Posting{
+			{AccountID: bank, Amount: 5000, Direction: wallet.Debit, Currency: "USD"},
+			{AccountID: ann, Amount: 5000, Direction: wallet.Credit, Currency: "USD"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("post transaction: %v", err)
+	}
+	if got := balance(t, s, bank); got != 5000 {
+		t.Errorf("bank balance = %d, want 5000", got)
+	}
+	if got := balance(t, s, ann); got != 5000 {
+		t.Errorf("bank balance = %d, want 5000", got)
+	}
+	entries, err := s.Entries(t.Context(), ann, 0, 10)
+	if err != nil {
+		t.Fatalf("get entries: %v", err)
+	}
+	if len(entries) != 1 || entries[0].TransactionID != tx.ID {
+		t.Errorf("got %d entries, want 1 transaction %s", len(entries), tx.ID)
+	}
+}
+
+func TestPostTransactionRejectUnbalanced(t *testing.T) {
+}
