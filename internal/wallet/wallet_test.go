@@ -103,3 +103,12 @@ func TestPostTransactionRejectUnbalanced(t *testing.T) {
 		t.Errorf("bob balance = %d, want 0", got)
 	}
 }
+
+func TestAccountNotFound(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+	_, err := s.Account(t.Context(), uuid.New())
+	if !errors.Is(err, wallet.ErrAccountNotFound) {
+		t.Fatalf("got error %v, want ErrAccountNotFound", err)
+	}
+}
