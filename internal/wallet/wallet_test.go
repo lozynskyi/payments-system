@@ -13,9 +13,9 @@ import (
 
 func newStore(t *testing.T) *wallet.Store {
 	t.Helper()
-	dsn := os.Getenv("WALLET_DATABASE_URL")
+	dsn := os.Getenv("WALLET_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("WALLET_DATABASE_URL not set, skipping integration tests")
+		t.Skip("WALLET_TEST_DATABASE_URL not set, skipping integration tests")
 	}
 	pool, err := postgres.NewPool(t.Context(), dsn)
 	if err != nil {
@@ -42,7 +42,7 @@ func balance(t *testing.T, s *wallet.Store, id uuid.UUID) int64 {
 	t.Helper()
 	b, err := s.Balance(t.Context(), id)
 	if err != nil {
-		t.Fatalf("create account: %v", err)
+		t.Fatalf("get balance: %v", err)
 	}
 	return b.Balance
 }
@@ -67,7 +67,7 @@ func TestPostTransaction(t *testing.T) {
 		t.Errorf("bank balance = %d, want 5000", got)
 	}
 	if got := balance(t, s, ann); got != 5000 {
-		t.Errorf("bank balance = %d, want 5000", got)
+		t.Errorf("ann balance = %d, want 5000", got)
 	}
 	entries, err := s.Entries(t.Context(), ann, 0, 10)
 	if err != nil {
@@ -93,7 +93,7 @@ func TestPostTransactionRejectUnbalanced(t *testing.T) {
 	})
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
-		t.Fatalf("got error %v, want 23514 from postgres", pgErr.Message)
+		t.Fatalf("got error %v, want 23514 from postgres", err)
 	}
 	t.Logf("rejected from postgres: %v", pgErr.Message)
 	if got := balance(t, s, ann); got != 0 {

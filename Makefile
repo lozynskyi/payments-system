@@ -20,3 +20,15 @@ migrate-new:
 migrate-force:
 	@test -n "$(version)" || (echo "usage: make migrate-force version=add_something" && exit 1)
 	@$(MIGRATE) force $(version)
+
+
+.PHONY: generate test
+generate:
+	@sqlc generate
+
+WALLET_TEST_DATABASE_URL ?= postgres://payments:payments@localhost:5432/wallet?sslmode=disable
+export WALLET_TEST_DATABASE_URL
+
+# make test TESTFLAGS='-v -run Unbalance'
+test:
+	@go test -count=1 $(TESTFLAGS) ./...
