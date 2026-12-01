@@ -1,10 +1,12 @@
 package wallet_test
 
 import (
+	"errors"
 	"os"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/lozynskyi/payments-system/internal/platform/postgres"
 	"github.com/lozynskyi/payments-system/internal/wallet"
 )
@@ -77,4 +79,19 @@ func TestPostTransaction(t *testing.T) {
 }
 
 func TestPostTransactionRejectUnbalanced(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+
+	ann := newAccount(t, s, "ann", wallet.Credit)
+	bob := newAccount(t, s, "bob", wallet.Credit)
+	_, err := s.PostTransaction(t.Context(), wallet.NewTransaction{
+		Description: "Ann pay 20 bob",
+		Postings: []wallet.Posting{
+			{AccountID: ann, Amount: 2000, Direction: wallet.Debit, Currency: "USD"},
+			{AccountID: bob, Amount: 1500, Direction: wallet.Credit, Currency: "USD"},
+		},
+	})
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "23514") {
+		t.Fatalf("expected error")
+	}
 }
