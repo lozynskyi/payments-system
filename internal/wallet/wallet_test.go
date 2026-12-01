@@ -91,7 +91,15 @@ func TestPostTransactionRejectUnbalanced(t *testing.T) {
 			{AccountID: bob, Amount: 1500, Direction: wallet.Credit, Currency: "USD"},
 		},
 	})
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "23514") {
-		t.Fatalf("expected error")
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Fatalf("got error %v, want 23514 from postgres", pgErr.Message)
+	}
+	t.Logf("rejected from postgres: %v", pgErr.Message)
+	if got := balance(t, s, ann); got != 0 {
+		t.Errorf("ann balance = %d, want 0", got)
+	}
+	if got := balance(t, s, bob); got != 0 {
+		t.Errorf("bob balance = %d, want 0", got)
 	}
 }
