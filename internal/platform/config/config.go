@@ -2,6 +2,8 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -44,4 +46,16 @@ func (e *Env) Required(key string) string {
 		e.Invalid(key, "required but not set")
 	}
 	return v
+}
+
+func (e *Env) OneOf(key, def string, allowed ...string) string {
+	v := e.String(key, def)
+	if !slices.Contains(allowed, v) {
+		e.Invalid(key, fmt.Sprintf("%q is not one of %s", v, strings.Join(allowed, ", ")))
+	}
+	return v
+}
+
+func Parse[T](e *Env, key string, def T, parse func(string) (T, error)) T {
+	
 }
