@@ -56,6 +56,15 @@ func (e *Env) OneOf(key, def string, allowed ...string) string {
 	return v
 }
 
-func Parse[T](e *Env, key string, def T, parse func(string) (T, error)) T {
-	
+func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
+	v, ok := e.get(key)
+	if !ok {
+		return def
+	}
+	x, err := parse(v)
+	if err != nil {
+		e.Invalid(key, fmt.Sprintf("invalid value:  %q", v))
+		return def
+	}
+	return x
 }
