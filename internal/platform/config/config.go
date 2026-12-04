@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 type Env struct {
@@ -56,6 +58,8 @@ func (e *Env) OneOf(key, def string, allowed ...string) string {
 	return v
 }
 
+// Parse return the variableconverted by parse, or def if it is unset. A value thet doesn't parseis recordes
+// as a problem. It's a function not a method, because GO method can't have type parameters.
 func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
 	v, ok := e.get(key)
 	if !ok {
@@ -67,4 +71,12 @@ func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
 		return def
 	}
 	return x
+}
+
+func (e *Env) Int(key string, def int) int {
+	return Parse(e, key, def, strconv.Atoi)
+}
+
+func (e *Env) Duration(key string, def time.Duration) time.Duration {
+	return Parse(e, key, def, time.ParseDuration)
 }
