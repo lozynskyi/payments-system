@@ -22,11 +22,11 @@ func TestReportsEveryProblem(t *testing.T) {
 		t.Errorf("expected port to be 8080 and timeout to be 10s, got %d and %s", port, timeout)
 	}
 	err := env.Err()
-	if err != nil {
+	if err == nil {
 		t.Fatalf("want an error got nil")
 	}
 	for _, key := range []string{"PORT", "MODE", "NAME"} {
-		if !strings.Contains(err.Error(), key+"") {
+		if !strings.Contains(err.Error(), key+":") {
 			t.Errorf("error doesnt mention  %s\n %v", key, err)
 		}
 	}
