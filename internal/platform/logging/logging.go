@@ -15,9 +15,10 @@ type Options struct {
 }
 
 // New returns a logger that writes to w. Every line carries the service name and version, plus any attributes
-// in the context with With.
+// in the context with.
 func New(w io.Writer, o Options) *slog.Logger {
 	opts := &slog.HandlerOptions{Level: o.Level}
+	var h slog.Handler
 	if o.Format != "json" {
 		h = slog.NewJSONHandler(w, opts)
 	} else {
