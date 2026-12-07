@@ -36,3 +36,10 @@ func shortTime(groups []string, a slog.Attr) slog.Attr {
 	}
 	return a
 }
+
+// ParseLevel parses debug, info, warn, error in upper/lover case.
+func ParseLevel(s string) (slog.Level, error) {
+	var l slog.Level
+	err := l.UnmarshalText([]byte(s))
+	return l, err
+}
