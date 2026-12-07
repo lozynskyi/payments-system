@@ -2,7 +2,12 @@
 // HTTP, gRpc, map them to codes.
 package apperr
 
-import "errors"
+import (
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+)
 
 // Wrap these to add detail: fmt.Error("accont %s: %w, id, apperr.ErrNotFound).
 var (
@@ -23,4 +28,18 @@ func (v *ValidationError) Add(field, problem string) {
 		v.Fields = make(map[string]string)
 	}
 	v.Fields[field] = problem
+}
+
+// Err returns v if any field is invalid, and nil otherwise. Always return Err(), never v itself:
+// a nil *ValidationError inside an error isn't nil.
+func (v *ValidationError) Err() error {
+	if len(v.Fields) == 0 {
+		return nil
+	}
+	return v
+}
+
+func (v *ValidationError) Error() string {
+	fields := slices.Sorted(maps.Keys(v.Fields))
+	return "invalid input: " + strings.Join(fields, ", ")
 }
