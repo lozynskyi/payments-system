@@ -20,7 +20,7 @@ type contextHandler struct {
 	slog.Handler
 }
 
-func (h *contextHandler) Handle(ctx context.Context, r slog.Record) error {
+func (h contextHandler) Handle(ctx context.Context, r slog.Record) error {
 	if attrs, ok := ctx.Value(attrsKey{}).([]slog.Attr); ok {
 		r.AddAttrs(attrs...)
 	}
@@ -30,7 +30,7 @@ func (h *contextHandler) Handle(ctx context.Context, r slog.Record) error {
 // WithAttrs and WithGroup must wrap their result too. The Embed methods would return bare inner handler,
 // and logger.With would drop aur wrapper.
 func (h contextHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return contextHandler{h.Handler.WithGroup(name)}
+	return contextHandler{h.Handler.WithAttrs(attrs)}
 }
 
 func (h contextHandler) WithGroup(name string) slog.Handler {
