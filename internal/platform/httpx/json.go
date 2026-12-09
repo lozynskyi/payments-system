@@ -2,7 +2,9 @@ package httpx
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 )
 
@@ -24,4 +26,17 @@ func writeBody(w http.ResponseWriter, status int, body []byte) {
 	if err != nil {
 		return
 	}
+}
+
+// DecodeJSON reads request body into dist. Problem returned as error 400 or 413
+func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return decodeError(err)
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return badRequest("body must contain single json value")
+	}
+	return nil
 }
