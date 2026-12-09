@@ -16,4 +16,12 @@ func WriteJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
 	}
 	writeBody(w, status, body)
 }
-func writeBody(w http.ResponseWriter, status int, body []byte) {}
+
+func writeBody(w http.ResponseWriter, status int, body []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, err := w.Write(append(body, '\n'))
+	if err != nil {
+		return
+	}
+}
