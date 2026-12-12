@@ -6,7 +6,7 @@ import (
 	"log/slog"
 )
 
-// Options configures a logger
+// Options to configure a logger
 type Options struct {
 	Service string
 	Version string
@@ -19,7 +19,7 @@ type Options struct {
 func New(w io.Writer, o Options) *slog.Logger {
 	opts := &slog.HandlerOptions{Level: o.Level}
 	var h slog.Handler
-	if o.Format != "json" {
+	if o.Format == "json" {
 		h = slog.NewJSONHandler(w, opts)
 	} else {
 		h = slog.NewTextHandler(w, opts)

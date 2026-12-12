@@ -37,7 +37,7 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
 		return decodeError(err)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return badRequest("body must contain single json value")
+		return badRequest("body must contain a single JSON value")
 	}
 	return nil
 }
@@ -71,7 +71,7 @@ func decodeError(err error) error {
 		return badRequest(fmt.Sprintf("field %q must be of type: %s", typeError.Field, typeError.Type))
 	case strings.HasPrefix(err.Error(), "json: unknown field "):
 		//encoding/json has no error type for this case, only the message
-		return badRequest(strings.TrimPrefix(err.Error(), "json: unknown"))
+		return badRequest(strings.TrimPrefix(err.Error(), "json: "))
 	case errors.As(err, &sizeError):
 		msg := fmt.Sprintf("body must be at most %d bytes", sizeError.Limit)
 		return &requestError{http.StatusRequestEntityTooLarge, "body_too_large", msg}

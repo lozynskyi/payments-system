@@ -22,7 +22,7 @@ func TestDecodeJSON(t *testing.T) {
 		{"wrong type", `{"amount": "500"}`, 400, `field "amount" must be of type: int64`},
 		{"unknown field", `{"amount": 500, "am": 1}`, 400, `unknown field "am"`},
 		{"two values", `{"amount": 1}{"amount: 2"}`, 400, "body must contain a single JSON value"},
-		{"too large", `"amount": 1, "pad": "` + strings.Repeat("x", 2<<20) + `"}`, 413, "body must be at most 1048576 bytes"},
+		{"too large", `{"amount": 1, "pad": "` + strings.Repeat("x", 2<<20) + `"}`, 413, "body must be at most 1048576 bytes"},
 	}
 
 	for _, tt := range tests {

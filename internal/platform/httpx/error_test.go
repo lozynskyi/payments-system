@@ -43,8 +43,8 @@ func TestError(t *testing.T) {
 		code    string
 		message string
 	}{
-		{"not found", fmt.Errorf("account 42: %w", apperr.ErrNotFound), 404, "not_found", "account 42 not found"},
-		{"conflict", fmt.Errorf("wallet exists: %w", apperr.ErrConflict), 409, "conflict", "wallet exists conflict"},
+		{"not found", fmt.Errorf("account 42: %w", apperr.ErrNotFound), 404, "not_found", "account 42: not found"},
+		{"conflict", fmt.Errorf("wallet exists: %w", apperr.ErrConflict), 409, "conflict", "wallet exists: conflict"},
 		{"validation", invalid, 422, "invalid_input", "invalid input: amount"},
 		{"internal", errors.New("dial tcp 10.0.0.7:5432 refused"), 500, "internal", "internal server error"},
 	}

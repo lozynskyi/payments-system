@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,7 +94,25 @@ func TestRecover(t *testing.T) {
 	if body.Error.Code != "internal" {
 		t.Errorf("got code %q and request ID %q", body.Error.Code, body.Error.RequestID)
 	}
-	if !strings.Contains(body.Error.Message, "something broker") {
+	if !strings.Contains(buf.String(), "something broker") {
 		t.Errorf("panic no logged: %s", buf.String())
+	}
+}
+
+func TestChainOrder(t *testing.T) {
+	var order []string
+	mark := func(name string) httpx.Middleware {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				order = append(order, name)
+				next.ServeHTTP(w, r)
+			})
+		}
+	}
+	h := httpx.Chain(http.NotFoundHandler(), mark("first"), mark("second"), mark("third"))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+
+	if want := []string{"first", "second", "third"}; !slices.Equal(order, want) {
+		t.Errorf("order = %v, want %v", order, want)
 	}
 }

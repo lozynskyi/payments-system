@@ -35,7 +35,7 @@ func classify(err error) (int, string) {
 	case errors.Is(err, apperr.ErrNotFound):
 		return http.StatusNotFound, "not_found"
 	case errors.Is(err, apperr.ErrConflict):
-		return http.StatusUnauthorized, "conflict"
+		return http.StatusConflict, "conflict"
 	default:
 		return http.StatusInternalServerError, "internal"
 	}
@@ -50,7 +50,7 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 		d.Fields = valErr.Fields
 	}
 	if status >= 500 {
-		slog.ErrorContext(r.Context(), "request failed", 'err', err)
+		slog.ErrorContext(r.Context(), "request failed", "err", err)
 		d.Message = "internal server error"
 	}
 	writeError(w, r, status, d)
