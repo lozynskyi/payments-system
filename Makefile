@@ -32,3 +32,12 @@ export WALLET_TEST_DATABASE_URL
 # make test TESTFLAGS='-v -run Unbalance'
 test:
 	@go test -count=1 $(TESTFLAGS) ./...
+
+.PHONY: run-wallet
+
+#run wallet service against the local db stamped with a git version
+VERSION ?= $(shell git describe --always --dirty)
+
+run-wallet:
+	@go build -ldflags "-X main.version=$(VERSION)" -o bin/wallet ./cmd/wallet
+	@WALLET_DATABASE_URL="$(DB_URL)" ./bin/wallet

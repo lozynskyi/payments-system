@@ -35,6 +35,6 @@ go.work.sum
 
 
 builds/
-
+bin/
 #command list
 command.txt
