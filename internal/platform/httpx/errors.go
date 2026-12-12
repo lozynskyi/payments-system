@@ -64,6 +64,6 @@ func writeError(w http.ResponseWriter, r *http.Request, status int, d errorDetai
 }
 
 // NotFound answers request that match no route with JSON 404 instead net/http plain text one.
-func NotFound(w http.ResponseWriter, r *http.Request, err error) {
+func NotFound(w http.ResponseWriter, r *http.Request) {
 	Error(w, r, fmt.Errorf("route %w", apperr.ErrNotFound))
 }
