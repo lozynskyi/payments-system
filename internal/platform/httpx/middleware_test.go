@@ -1,11 +1,16 @@
 package httpx_test
 
 import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/lozynskyi/payments-system/internal/platform/httpx"
+	"github.com/lozynskyi/payments-system/internal/platform/logging"
 )
 
 func TestRequestID(t *testing.T) {
@@ -36,5 +41,59 @@ func TestRequestID(t *testing.T) {
 				t.Errorf("ID = %q for header %q, keep = %v", got, tt.header, tt.keep)
 			}
 		})
+	}
+}
+
+func newLogger(buf *bytes.Buffer) *slog.Logger {
+	return logging.New(buf, logging.Options{Service: "test", Format: "json"})
+}
+
+func TestAccessLog(t *testing.T) {
+	var buf bytes.Buffer
+	h := httpx.Chain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+		_, err := w.Write([]byte("short and stout"))
+		if err != nil {
+			return
+		}
+	}), httpx.RequestID, httpx.AccessLog(newLogger(&buf)))
+
+	req := httptest.NewRequest("GET", "/teapot", nil)
+	req.Header.Set(httpx.RequestIDHeader, "req-1")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	var line map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+		t.Fatalf("want JSON log line, got %q: %v", buf.String(), err)
+	}
+	want := map[string]any{
+		"msg": "request", "service": "test", "request_id": "req-1",
+		"method": "GET", "path": "/teapot", "status": 418.0, "bytes": 15.0,
+	}
+	for k, v := range want {
+		if line[k] != v {
+			t.Errorf("log %s = %v, want %v", k, line[k], v)
+		}
+	}
+}
+
+func TestRecover(t *testing.T) {
+	var buf bytes.Buffer
+	h := httpx.Chain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		panic("something broker")
+	}), httpx.RequestID, httpx.Recover(newLogger(&buf)))
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/", nil))
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("status %d, want 500", rr.Code)
+	}
+	body := decodeError(t, rr)
+	if body.Error.Code != "internal" {
+		t.Errorf("got code %q and request ID %q", body.Error.Code, body.Error.RequestID)
+	}
+	if !strings.Contains(body.Error.Message, "something broker") {
+		t.Errorf("panic no logged: %s", buf.String())
 	}
 }
