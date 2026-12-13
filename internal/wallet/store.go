@@ -28,13 +28,17 @@ type (
 const (
 	Debit  = walletdb.EntryDirectionDebit
 	Credit = walletdb.EntryDirectionCredit
-	
+
 	KindWallet = walletdb.AccountKindWallet
 	KindSystem = walletdb.AccountKindSystem
 )
 
 // ErrAccountNotFound returned when an account not exists. It wraps apperr.ErrNotFound so HTTP layer answer with 404
 var ErrAccountNotFound = fmt.Errorf("account %w", apperr.ErrNotFound)
+
+// ErrorAccountExists returned when an account already exists on wallet and currency.
+// One system account per name and currency.
+var ErrorAccountExists = fmt.Errorf("%w account already exists", apperr.ErrConflict)
 
 // Store is a wallet data access layer (repository) its wrap sqlc query and owns database transaction
 type Store struct {
@@ -50,6 +54,9 @@ func NewStore(poll *pgxpool.Pool) *Store {
 // CreateAccount creates a new account. Owner id is nil for a system account
 func (s *Store) CreateAccount(ctx context.Context, a NewAccount) (Account, error) {
 	acc, err := s.q.CreateAccount(ctx, a)
+	if isUniqueViolation(err) {
+		return Account{}, ErrorAccountExists
+	}
 	if err != nil {
 		return Account{}, fmt.Errorf("create account: %w", err)
 	}
@@ -64,6 +71,18 @@ func (s *Store) Account(ctx context.Context, id uuid.UUID) (Account, error) {
 	}
 	if err != nil {
 		return Account{}, fmt.Errorf("get account: %w", err)
+	}
+	return acc, nil
+}
+
+// SystemAccount returns a system account by name and currency like a settlement account for USD
+func (s *Store) SystemAccount(ctx context.Context, name, cur string) (Account, error) {
+	acc, err := s.q.GetSystemAccount(ctx, walletdb.GetSystemAccountParams{Name: name, Currency: cur})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Account{}, ErrAccountNotFound
+	}
+	if err != nil {
+		return Account{}, fmt.Errorf("get system account: %s %s: %w", name, cur, err)
 	}
 	return acc, nil
 }
