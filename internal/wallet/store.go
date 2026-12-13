@@ -22,11 +22,15 @@ type (
 	Entry          = walletdb.Entry
 	NewAccount     = walletdb.CreateAccountParams
 	Direction      = walletdb.EntryDirection
+	Kind           = walletdb.AccountKind
 )
 
 const (
 	Debit  = walletdb.EntryDirectionDebit
 	Credit = walletdb.EntryDirectionCredit
+	
+	KindWallet = walletdb.AccountKindWallet
+	KindSystem = walletdb.AccountKindSystem
 )
 
 // ErrAccountNotFound returned when an account not exists. It wraps apperr.ErrNotFound so HTTP layer answer with 404
