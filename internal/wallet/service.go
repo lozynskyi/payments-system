@@ -1,0 +1,81 @@
+package wallet
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+
+	"github.com/google/uuid"
+	"github.com/lozynskyi/payments-system/internal/platform/apperr"
+)
+
+// SettlementAccount is the name of the system account that funds deposits: the money we held at our bank,
+// one account per currency
+const SettlementAccount = "settlement"
+
+// MaxAmount caps a single deposit in minor units: a million dollars or euros. It catches typos, and keeps
+// sums from overflows
+const MaxAmount = 100_000_000
+
+// ErrWalletNotFound is returned when a wallet is not found with a given id
+var ErrWalletNotFound = fmt.Errorf("wallet %w", apperr.ErrNotFound)
+
+// Money is a monetary amount in minor units like cents or euros.
+// Its integer never floats and moves always with its currency.
+type Money struct {
+	Amount   int64
+	Currency string
+}
+
+// Service is a service for mapping business logic to data access. It validates input, enforces the rules,
+// and uses the store to persist the data. It knows nothing about HTTP, so every way into service gets the same rule.
+type Service struct {
+	store *Store
+}
+
+// NewService returns a new Service that uses store to persist data.
+func NewService(store *Store) *Service {
+	return &Service{store: store}
+}
+
+// currencyCode is a regexp that matches an ISO 4217 currency code like USD, EUR, GBP.
+var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// CreateWallet opens a wallet for a new owner in one currency. As an owner can have only one wallet per currency.
+func (s *Service) CreateWallet(ctx context.Context, ownerID, currency string) (Account, error) {
+	var v apperr.ValidationError
+	owner, err := uuid.Parse(ownerID)
+
+	if err != nil || owner == uuid.Nil {
+		v.Add("owner_id", "must be a UUID")
+	}
+	if !currencyCode.MatchString(currency) {
+		v.Add("currency", "must be a three-letter ISO 4217 code like USD")
+	}
+	if err := v.Err(); err != nil {
+		return Account{}, err
+	}
+
+	_, err = s.store.SystemAccount(ctx, SettlementAccount, currency)
+	if errors.Is(err, ErrAccountNotFound) {
+		v.Add("currency", "unsupported currency")
+		return Account{}, v.Err()
+	}
+	if err != nil {
+		return Account{}, err
+	}
+
+	acc, err := s.store.CreateAccount(ctx, NewAccount{
+		Kind:          KindWallet,
+		OwnerID:       &owner,
+		Name:          currency + " wallet",
+		Currency:      currency,
+		NormalBalance: Credit,
+	})
+
+	if errors.Is(err, ErrorAccountExists) {
+		return Account{}, fmt.Errorf("%w: owner already have wallet in %s", apperr.ErrConflict, currency)
+	}
+	return acc, nil
+}
