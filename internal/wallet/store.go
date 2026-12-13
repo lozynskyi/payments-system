@@ -34,7 +34,7 @@ const (
 	KindSystem = walletdb.AccountKindSystem
 )
 
-// ErrAccountNotFound returned when an account not exists. It wraps apperr.ErrNotFound so HTTP layer answer with 404
+// ErrAccountNotFound returned when an account not exists. It wraps apperr.ErrNotFound so the HTTP layer answers with 404
 var ErrAccountNotFound = fmt.Errorf("account %w", apperr.ErrNotFound)
 
 // ErrorAccountExists returned when an account already exists on wallet and currency.
