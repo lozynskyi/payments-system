@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lozynskyi/payments-system/internal/platform/apperr"
 	"github.com/lozynskyi/payments-system/internal/wallet/walletdb"
@@ -115,4 +116,10 @@ func (s *Store) Entries(ctx context.Context, id uuid.UUID, before int64, limit i
 		return nil, fmt.Errorf("list entries: %w", err)
 	}
 	return entries, nil
+}
+
+// isUniqueViolation returns true if the error is a unique violation
+func isUniqueViolation(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == "23505"
 }
