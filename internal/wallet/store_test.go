@@ -26,9 +26,12 @@ func newStore(t *testing.T) *wallet.Store {
 	return wallet.NewStore(pool)
 }
 
+// newAccount opens a USD wallet for a new owner, so every test has its own data.
 func newAccount(t *testing.T, s *wallet.Store, name string, side wallet.Direction) uuid.UUID {
 	t.Helper()
 	acc, err := s.CreateAccount(t.Context(), wallet.NewAccount{
+		Kind:          wallet.KindWallet,
+		OwnerID:       new(uuid.New()),
 		Name:          name,
 		Currency:      "USD",
 		NormalBalance: side,
