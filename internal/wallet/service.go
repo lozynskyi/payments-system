@@ -14,7 +14,7 @@ import (
 // one account per currency
 const SettlementAccount = "settlement"
 
-// MaxAmount caps a single deposit in minor units: a million dollars or euros. It catches typos, and keeps
+// MaxAmount caps a single deposit in minor units: a million dollars or euros. It catches typos and keeps
 // sums from overflows
 const MaxAmount = 100_000_000
 
@@ -74,8 +74,36 @@ func (s *Service) CreateWallet(ctx context.Context, ownerID, currency string) (A
 		NormalBalance: Credit,
 	})
 
-	if errors.Is(err, ErrorAccountExists) {
+	if errors.Is(err, ErrAccountExists) {
 		return Account{}, fmt.Errorf("%w: owner already have wallet in %s", apperr.ErrConflict, currency)
 	}
 	return acc, nil
+}
+
+// Wallet returns a wallet with the given ID.
+func (s *Service) Wallet(ctx context.Context, id uuid.UUID) (Account, error) {
+	acc, err := s.store.Account(ctx, id)
+	if errors.Is(err, ErrAccountNotFound) || (err == nil && acc.Kind != KindWallet) {
+		// System accounts are ours: to a client, they don't exist.
+		return Account{}, ErrWalletNotFound
+	}
+	return acc, err
+}
+
+// Balance return a wallet balance, derived from its entries.
+func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, error) {
+	if _, err := s.Wallet(ctx, id); err != nil {
+		return AccountBalance{}, err
+	}
+	return s.store.Balance(ctx, id)
+}
+
+// Deposit adds money from outside to the wallet. Its post a balance transaction
+// a debit to the settlement account which now holds the money at our bank and a credit to the wallet, which now
+// ows it to the customer.
+func (s *Service) Deposit(ctx context.Context, id uuid.UUID, amount Money) (Transaction, error) {
+	if _, err := s.Wallet(ctx, id); err != nil {
+		return err
+	}
+	return s.store.Deposit(ctx, id, amount)
 }
