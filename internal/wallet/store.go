@@ -37,9 +37,9 @@ const (
 // ErrAccountNotFound returned when an account not exists. It wraps apperr.ErrNotFound so the HTTP layer answers with 404
 var ErrAccountNotFound = fmt.Errorf("account %w", apperr.ErrNotFound)
 
-// ErrorAccountExists returned when an account already exists on wallet and currency.
+// ErrAccountExists returned when an account already exists on wallet and currency.
 // One system account per name and currency.
-var ErrorAccountExists = fmt.Errorf("%w account already exists", apperr.ErrConflict)
+var ErrAccountExists = fmt.Errorf("%w account already exists", apperr.ErrConflict)
 
 // Store is a wallet data access layer (repository) its wrap sqlc query and owns database transaction
 type Store struct {
@@ -56,7 +56,7 @@ func NewStore(poll *pgxpool.Pool) *Store {
 func (s *Store) CreateAccount(ctx context.Context, a NewAccount) (Account, error) {
 	acc, err := s.q.CreateAccount(ctx, a)
 	if isUniqueViolation(err) {
-		return Account{}, ErrorAccountExists
+		return Account{}, ErrAccountExists
 	}
 	if err != nil {
 		return Account{}, fmt.Errorf("create account: %w", err)
