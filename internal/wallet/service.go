@@ -102,8 +102,35 @@ func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, er
 // a debit to the settlement account which now holds the money at our bank and a credit to the wallet, which now
 // ows it to the customer.
 func (s *Service) Deposit(ctx context.Context, id uuid.UUID, amount Money) (Transaction, error) {
-	if _, err := s.Wallet(ctx, id); err != nil {
-		return err
+	var v apperr.ValidationError
+	switch {
+	case amount.Amount <= 0:
+		v.Add("amount", "must be positive number of a minor units, like 1050 for 10.50")
+	case amount.Amount > MaxAmount:
+		v.Add("amount", fmt.Sprintf("must be at most %d", MaxAmount))
 	}
-	return s.store.Deposit(ctx, id, amount)
+
+	w, err := s.Wallet(ctx, id)
+	if err != nil {
+		return Transaction{}, err
+	}
+	if amount.Currency != w.Currency {
+		v.Add("currency", "must match the wallet's currency, "+w.Currency)
+	}
+	if err := v.Err(); err != nil {
+		return Transaction{}, err
+	}
+	settlement, err := s.store.SystemAccount(ctx, SettlementAccount, w.Currency)
+	if err != nil {
+		// %v, not %w: a missing settlement account is our bug, so the client
+		// must get a 500, not a 404.
+		return Transaction{}, fmt.Errorf("settlement account for %s: %v", w.Currency, err)
+	}
+	return s.store.PostTransaction(ctx, NewTransaction{
+		Description: "deposit",
+		Postings: []Posting{
+			{AccountID: settlement.ID, Direction: Debit, Amount: amount.Amount, Currency: w.Currency},
+			{AccountID: w.ID, Direction: Credit, Amount: amount.Amount, Currency: w.Currency},
+		},
+	})
 }
