@@ -187,3 +187,14 @@ func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string
 func encodeCursor(id int64) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(id, 10)))
 }
+
+func decodeCursor(cursor string) (int64, error) {
+	if cursor == "" {
+		return 0, nil // the first page
+	}
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(string(b), 10, 64)
+}
