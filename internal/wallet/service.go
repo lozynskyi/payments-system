@@ -134,3 +134,47 @@ func (s *Service) Deposit(ctx context.Context, id uuid.UUID, amount Money) (Tran
 		},
 	})
 }
+
+// Page sizes for listing entries.
+const (
+	DefaultPageSize = 20
+	MaxPageSize     = 100
+)
+
+// EntryPage is one page of a wallet's entries, newest first. NextCursor
+// fetches the page after it, and is empty on the last page.
+type EntryPage struct {
+	Entries    []Entry
+	NextCursor string
+}
+
+// Entries return a page of a wallet's entries. An empty cursor starts at the
+// newest entry.
+func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string, limit int) (EntryPage, error) {
+	var v apperr.ValidationError
+	if limit < 1 || limit > MaxPageSize {
+		v.Add("limit", fmt.Sprintf("must be between 1 and %d", MaxPageSize))
+	}
+	before, err := decodeCursor(cursor)
+	if err != nil {
+		v.Add("cursor", "invalid cursor")
+	}
+	if err := v.Err(); err != nil {
+		return EntryPage{}, err
+	}
+	if _, err := s.Wallet(ctx, walletID); err != nil {
+		return EntryPage{}, err
+	}
+	// Fetch one entry more than the page holds. If it comes back, there's
+	// another page, and we know without counting anything.
+	entries, err := s.store.Entries(ctx, walletID, before, int32(limit+1))
+	if err != nil {
+		return EntryPage{}, err
+	}
+	page := EntryPage{Entries: entries}
+	if len(entries) > limit {
+		page.Entries = entries[:limit]
+		page.NextCursor = encodeCursor(entries[limit-1].ID)
+	}
+	return page, nil
+}
