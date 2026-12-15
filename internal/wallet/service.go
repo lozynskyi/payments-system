@@ -2,9 +2,11 @@ package wallet
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/lozynskyi/payments-system/internal/platform/apperr"
@@ -177,4 +179,11 @@ func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string
 		page.NextCursor = encodeCursor(entries[limit-1].ID)
 	}
 	return page, nil
+}
+
+// A cursor is the ID of the last entry on the previous page, encoded so it's
+// opaque: clients pass it back but never build one, so we can change what's
+// inside without breaking them.
+func encodeCursor(id int64) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(id, 10)))
 }
