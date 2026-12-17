@@ -1,9 +1,11 @@
 package wallet
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lozynskyi/payments-system/internal/platform/httpx"
 )
 
 // The API's JSON shapes. They're separated from the database models on
@@ -37,3 +39,54 @@ type (
 		NextCursor string          `json:"next_cursor,omitempty"`
 	}
 )
+
+func toWallet(a Account) walletResponse {
+	return walletResponse{ID: a.ID, OwnerID: a.OwnerID, Currency: a.Currency, CreatedAt: a.CreatedAt}
+}
+
+// Handler serves the wallet API over HTTP. It only translates: JSON and URLs
+// in, calls to the Service, JSON out. The rules live in the Service.
+type Handler struct {
+	svc *Service
+}
+
+// NewHandler returns a Handler that serves svc.
+func NewHandler(svc *Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Register adds the wallet API's routes to mux.
+func (h *Handler) Register(mux *http.ServeMux) {
+	mux.Handle("POST /v1/wallets", httpx.HandlerFunc(h.createWallet))
+	mux.Handle("GET /v1/wallets/{id}", httpx.HandlerFunc(h.getWallet))
+	mux.Handle("GET /v1/wallets/{id}/balance", httpx.HandlerFunc(h.getBalance))
+	mux.Handle("POST /v1/wallets/{id}/deposits", httpx.HandlerFunc(h.deposit))
+	mux.Handle("GET /v1/wallets/{id}/entries", httpx.HandlerFunc(h.listEntries))
+}
+
+// walletID reads the wallet ID from the URL. An ID that isn't a UUID can't
+// name a wallet, so it's a 404, just like an unknown one.
+func walletID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		return uuid.Nil, ErrWalletNotFound
+	}
+	return id, nil
+}
+
+func (h *Handler) createWallet(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		OwnerID  string `json:"owner_id"`
+		Currency string `json:"currency"`
+	}
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	acc, err := h.svc.CreateWallet(r.Context(), req.OwnerID, req.Currency)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Location", "/v1/wallets/"+acc.ID.String())
+	httpx.WriteJSON(w, r, http.StatusCreated, toWallet(acc))
+	return nil
+}
