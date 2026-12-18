@@ -103,3 +103,19 @@ func (h *Handler) getWallet(w http.ResponseWriter, r *http.Request) error {
 	httpx.WriteJSON(w, r, http.StatusOK, toWallet(acc))
 	return nil
 }
+
+func (h *Handler) getBalance(w http.ResponseWriter, r *http.Request) error {
+	id, err := walletID(r)
+	if err != nil {
+		return err
+	}
+	b, err := h.svc.Balance(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, balanceResponse{
+		WalletID: b.AccountID,
+		Balance:  Money{Amount: b.Balance, Currency: b.Currency},
+	})
+	return nil
+}
