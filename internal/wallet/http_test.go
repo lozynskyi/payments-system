@@ -2,11 +2,13 @@ package wallet_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/lozynskyi/payments-system/internal/wallet"
 )
 
@@ -33,4 +35,39 @@ func decode[T any](t *testing.T, rr *httptest.ResponseRecorder) T {
 		t.Fatalf("decode %s: %v", rr.Body, err)
 	}
 	return v
+}
+
+// The parts of our responses the tests look at.
+type (
+	walletJSON struct {
+		ID string `json:"id"`
+	}
+	balanceJSON struct {
+		Balance wallet.Money `json:"balance"`
+	}
+	entriesJSON struct {
+		Entries []struct {
+			Amount wallet.Money `json:"amount"`
+		} `json:"entries"`
+		NextCursor string `json:"next_cursor"`
+	}
+	errorJSON struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+)
+
+func walletBody(owner, currency string) string {
+	return fmt.Sprintf(`{"owner_id": %q, "currency": %q}`, owner, currency)
+}
+
+// createWallet opens a wallet for a new owner and returns its ID.
+func createWallet(t *testing.T, api http.Handler, currency string) string {
+	t.Helper()
+	rr := call(api, "POST", "/v1/wallets", walletBody(uuid.NewString(), currency))
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create wallet: status %d: %s", rr.Code, rr.Body)
+	}
+	return decode[walletJSON](t, rr).ID
 }
