@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -140,5 +141,39 @@ func TestDeposit(t *testing.T) {
 	rr := call(api, "GET", "/v1/wallets/"+id+"/balance", "")
 	if got := decode[balanceJSON](t, rr).Balance; got != (wallet.Money{Amount: 2500, Currency: "USD"}) {
 		t.Errorf("balance = %+v, want 2500 USD", got)
+	}
+}
+
+func TestEntriesPagination(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	id := createWallet(t, api, "EUR")
+	for _, amount := range []int{100, 200, 300} {
+		body := fmt.Sprintf(`{"amount": %d, "currency": "EUR"}`, amount)
+		if rr := call(api, "POST", "/v1/wallets/"+id+"/deposits", body); rr.Code != http.StatusCreated {
+			t.Fatalf("deposit %d: status %d: %s", amount, rr.Code, rr.Body)
+		}
+	}
+
+	// Follow the cursors, two entries per page, and collect every amount.
+	var amounts []int64
+	pages, cursor := 0, ""
+	for pages < 5 {
+		rr := call(api, "GET", "/v1/wallets/"+id+"/entries?limit=2&cursor="+cursor, "")
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", rr.Code, rr.Body)
+		}
+		page := decode[entriesJSON](t, rr)
+		for _, e := range page.Entries {
+			amounts = append(amounts, e.Amount.Amount)
+		}
+		pages++
+		if cursor = page.NextCursor; cursor == "" {
+			break
+		}
+	}
+	// Newest first, and every entry exactly once.
+	if want := []int64{300, 200, 100}; !slices.Equal(amounts, want) || pages != 2 {
+		t.Errorf("got %v in %d pages, want %v in 2", amounts, pages, want)
 	}
 }
