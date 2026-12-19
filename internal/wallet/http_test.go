@@ -71,3 +71,74 @@ func createWallet(t *testing.T, api http.Handler, currency string) string {
 	}
 	return decode[walletJSON](t, rr).ID
 }
+
+func TestCreateWallet(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	owner := uuid.NewString()
+
+	// The rows run in order: the duplicate needs the wallet from the first.
+	tests := []struct {
+		name   string
+		body   string
+		status int
+		code   string
+	}{
+		{"created", walletBody(owner, "USD"), 201, ""},
+		{"one per currency", walletBody(owner, "USD"), 409, "conflict"},
+		{"another currency", walletBody(owner, "JPY"), 201, ""},
+		{"lowercase currency", walletBody(owner, "usd"), 422, "invalid_input"},
+		{"unsupported currency", walletBody(owner, "XYZ"), 422, "invalid_input"},
+		{"owner not a UUID", walletBody("alice", "USD"), 422, "invalid_input"},
+		{"unknown field", `{"currency": "USD", "balance": 100}`, 400, "bad_request"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := call(api, "POST", "/v1/wallets", tt.body)
+			if rr.Code != tt.status {
+				t.Fatalf("status = %d, want %d: %s", rr.Code, tt.status, rr.Body)
+			}
+			// A success has no error object, so its code is empty.
+			if got := decode[errorJSON](t, rr).Error.Code; got != tt.code {
+				t.Errorf("code = %q, want %q", got, tt.code)
+			}
+		})
+	}
+}
+
+func TestDeposit(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	id := createWallet(t, api, "USD")
+
+	tests := []struct {
+		name   string
+		wallet string
+		body   string
+		status int
+	}{
+		{"deposited", id, `{"amount": 2500, "currency": "USD"}`, 201},
+		{"zero", id, `{"amount": 0, "currency": "USD"}`, 422},
+		{"negative", id, `{"amount": -2500, "currency": "USD"}`, 422},
+		{"over the maximum", id, `{"amount": 100000001, "currency": "USD"}`, 422},
+		{"wrong currency", id, `{"amount": 2500, "currency": "EUR"}`, 422},
+		{"decimal amount", id, `{"amount": 25.00, "currency": "USD"}`, 400},
+		{"amount as a string", id, `{"amount": "2500", "currency": "USD"}`, 400},
+		{"unknown wallet", uuid.NewString(), `{"amount": 2500, "currency": "USD"}`, 404},
+		{"malformed wallet ID", "42", `{"amount": 2500, "currency": "USD"}`, 404},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := call(api, "POST", "/v1/wallets/"+tt.wallet+"/deposits", tt.body)
+			if rr.Code != tt.status {
+				t.Errorf("status = %d, want %d: %s", rr.Code, tt.status, rr.Body)
+			}
+		})
+	}
+
+	// Only the first deposit was valid, so only it may have moved money.
+	rr := call(api, "GET", "/v1/wallets/"+id+"/balance", "")
+	if got := decode[balanceJSON](t, rr).Balance; got != (wallet.Money{Amount: 2500, Currency: "USD"}) {
+		t.Errorf("balance = %+v, want 2500 USD", got)
+	}
+}
