@@ -15,6 +15,7 @@ import (
 	"github.com/lozynskyi/payments-system/internal/platform/httpx"
 	"github.com/lozynskyi/payments-system/internal/platform/logging"
 	"github.com/lozynskyi/payments-system/internal/platform/postgres"
+	"github.com/lozynskyi/payments-system/internal/wallet"
 )
 
 // version is stamped at build time: go build -ldflags "-X main.version=1.2.3"
@@ -62,6 +63,8 @@ func main() {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
+	svc := wallet.NewService(wallet.NewStore(pool))
+	wallet.NewHandler(svc).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
