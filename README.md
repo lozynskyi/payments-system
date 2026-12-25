@@ -1,1 +1,2 @@
-A reliable, secure, and scalable payment processing service designed to handle transactions, webhooks, and refunds seamlessly.
+Payments backend in Go: microservices, built from scratch
+The code from the YouTube course Build a Production-Grade Payments Backend with Go Microservices. Every line was typed on camera and every decision is explained in the videos.
