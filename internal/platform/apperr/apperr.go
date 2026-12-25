@@ -57,3 +57,7 @@ type RuleError struct {
 func NewRule(code, message string) *RuleError {
 	return &RuleError{Code: code, Message: message}
 }
+
+func (e *RuleError) Error() string {
+	return e.Message
+}
